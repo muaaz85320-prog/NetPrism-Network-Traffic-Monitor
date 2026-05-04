@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NetPrism — Network Traffic Monitor</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Syne:wght@700;800&display=swap"
+    rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f0f4f8;
+      --bg2: #e8edf3;
+      --surface: #ffffff;
+      --border: #d1dbe8;
+      --border2: #b8c8dc;
+
+      --blue: #2563eb;
+      --blue-lt: #eff6ff;
+      --blue-md: #bfdbfe;
+      --green: #059669;
+      --green-lt: #ecfdf5;
+      --green-md: #a7f3d0;
+      --orange: #ea580c;
+      --orange-lt: #fff7ed;
+      --orange-md: #fed7aa;
+      --amber: #d97706;
+      --amber-lt: #fffbeb;
+      --purple: #7c3aed;
+      --purple-lt: #f5f3ff;
+      --rose: #e11d48;
+      --rose-lt: #fff1f2;
+      --teal: #0891b2;
+      --teal-lt: #ecfeff;
+
+      --text: #0f172a;
+      --text-2: #334155;
+      --text-3: #64748b;
+      --text-4: #94a3b8;
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.05);
+      --shadow: 0 4px 12px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.05);
+      --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.10), 0 4px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 28px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: var(--blue);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    }
+
+    .logo-text h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.5px;
+    }
+
+    .logo-text span {
+      font-size: 11px;
+      color: var(--text-3);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 100px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-3);
+      letter-spacing: 0.5px;
+      transition: all 0.3s;
+    }
+
+    .status-pill.active {
+      background: var(--green-lt);
+      border-color: var(--green-md);
+      color: var(--green);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-4);
+      transition: all 0.3s;
+    }
+
+    .status-dot.active {
+      background: var(--green);
+      animation: blink 1.4s ease-in-out infinite;
+      box-shadow: 0 0 6px var(--green);
+    }
+
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: 0.3
+      }
+    }
+
+    .pkt-chip {
+      background: var(--blue-lt);
+      border: 1px solid var(--blue-md);
+      color: var(--blue);
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ── Main Layout ── */
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 28px 28px;
+      display: grid;
+      gap: 22px;
+    }
+
+    /* ── Section Label ── */
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--text-3);
+      margin-bottom: 12px;
+    }
+
+    /* ── Control Row ── */
+    .controls-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 22px;
+      border-radius: 9px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.18s;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-start {
+      background: var(--green);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(5, 150, 105, 0.3);
+    }
+
+    .btn-start:hover {
+      background: #047857;
+      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.4);
+    }
+
+    .btn-start:disabled {
+      background: var(--bg2);
+      color: var(--text-4);
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .btn-stop {
+      background: var(--rose);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(225, 29, 72, 0.3);
+    }
+
+    .btn-stop:hover {
+      background: #be123c;
+      box-shadow: 0 4px 14px rgba(225, 29, 72, 0.4);
+    }
+
+    .btn-stop:disabled {
+      background: var(--bg2);
+      color: var(--text-4);
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .btn-filter {
+      background: var(--blue);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+    }
+
+    .btn-filter:hover {
+      background: #1d4ed8;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-3);
+      border: 1.5px solid var(--border);
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--border2);
+      color: var(--text-2);
+      background: var(--bg2);
+    }
+
+    .badge-group {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .badge-live {
+      background: var(--green-lt);
+      color: var(--green);
+      border: 1px solid var(--green-md);
+    }
+
+    .badge-sim {
+      background: var(--amber-lt);
+      color: var(--amber);
+      border: 1px solid #fde68a;
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: blink 1s infinite;
+    }
+
+    /* ── Filter Panel ── */
+    .filter-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 22px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-group label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-3);
+      white-space: nowrap;
+    }
+
+    .filter-select,
+    .filter-input {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .filter-select {
+      min-width: 110px;
+    }
+
+    .filter-input {
+      min-width: 150px;
+    }
+
+    .filter-select:focus,
+    .filter-input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    /* ── Stats Grid ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 16px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow 0.2s, transform 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card:hover {
+      box-shadow: var(--shadow);
+      transform: translateY(-1px);
+    }
+
+    .stat-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      margin-bottom: 12px;
+    }
+
+    .si-blue {
+      background: var(--blue-lt);
+    }
+
+    .si-green {
+      background: var(--green-lt);
+    }
+
+    .si-orange {
+      background: var(--orange-lt);
+    }
+
+    .si-amber {
+      background: var(--amber-lt);
+    }
+
+    .si-purple {
+      background: var(--purple-lt);
+    }
+
+    .si-teal {
+      background: var(--teal-lt);
+    }
+
+    .si-rose {
+      background: var(--rose-lt);
+    }
+
+    .stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--text-3);
+      margin-bottom: 5px;
+    }
+
+    .stat-value {
+      font-family: 'Syne', sans-serif;
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    .stat-value.blue {
+      color: var(--blue);
+    }
+
+    .stat-value.green {
+      color: var(--green);
+    }
+
+    .stat-value.orange {
+      color: var(--orange);
+    }
+
+    .stat-value.amber {
+      color: var(--amber);
+    }
+
+    .stat-value.purple {
+      color: var(--purple);
+    }
+
+    .stat-value.teal {
+      color: var(--teal);
+    }
+
+    .stat-value.rose {
+      color: var(--rose);
+    }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--text-4);
+      margin-top: 5px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Proto bars card */
+    .proto-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .proto-bars-wrap {
+      margin-top: 10px;
+    }
+
+    .proto-bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .proto-bar-label {
+      width: 52px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-3);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .proto-bar-track {
+      flex: 1;
+      height: 8px;
+      background: var(--bg2);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .proto-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .proto-bar-count {
+      width: 38px;
+      text-align: right;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-2);
+      font-weight: 500;
+    }
+
+    /* Top services card */
+    .services-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .svc-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 0;
+      border-bottom: 1px solid var(--bg2);
+      font-size: 12px;
+    }
+
+    .svc-row:last-child {
+      border-bottom: none;
+    }
+
+    .svc-name {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-2);
+      font-weight: 500;
+    }
+
+    .svc-count {
+      background: var(--blue-lt);
+      color: var(--blue);
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    /* ── Table Section ── */
+    .table-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .table-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .table-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .table-count {
+      font-size: 12px;
+      color: var(--text-3);
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .table-scroll {
+      overflow-y: auto;
+      max-height: 400px;
+    }
+
+    .table-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .table-scroll::-webkit-scrollbar-track {
+      background: var(--bg);
+    }
+
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: var(--border2);
+      border-radius: 3px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead th {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      color: var(--text-3);
+      text-transform: uppercase;
+      padding: 10px 18px;
+      text-align: left;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--bg2);
+      transition: background 0.12s;
+    }
+
+    tbody tr:hover {
+      background: var(--blue-lt);
+    }
+
+    tbody td {
+      padding: 9px 18px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    tbody td:first-child {
+      color: var(--text-4);
+    }
+
+    /* Protocol badges */
+    .proto-badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .proto-TCP {
+      background: var(--blue-lt);
+      color: var(--blue);
+      border: 1px solid var(--blue-md);
+    }
+
+    .proto-UDP {
+      background: var(--green-lt);
+      color: var(--green);
+      border: 1px solid var(--green-md);
+    }
+
+    .proto-ICMP {
+      background: var(--orange-lt);
+      color: var(--orange);
+      border: 1px solid var(--orange-md);
+    }
+
+    .proto-OTHER {
+      background: var(--amber-lt);
+      color: var(--amber);
+      border: 1px solid #fde68a;
+    }
+
+    /* Service badges */
+    .svc-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 600;
+      background: var(--bg2);
+      color: var(--text-3);
+      border: 1px solid var(--border);
+    }
+
+    .svc-HTTP {
+      background: #eff6ff;
+      color: #2563eb;
+      border-color: #bfdbfe;
+    }
+
+    .svc-HTTPS {
+      background: #f0fdf4;
+      color: #16a34a;
+      border-color: #bbf7d0;
+    }
+
+    .svc-DNS {
+      background: #fdf4ff;
+      color: #9333ea;
+      border-color: #e9d5ff;
+    }
+
+    .svc-SSH {
+      background: #fff7ed;
+      color: #ea580c;
+      border-color: #fed7aa;
+    }
+
+    /* ── Log Section ── */
+    .log-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 22px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .log-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .log-body {
+      padding: 14px 20px;
+      height: 140px;
+      overflow-y: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      line-height: 1.9;
+      background: #fafbfc;
+    }
+
+    .log-body::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .log-body::-webkit-scrollbar-thumb {
+      background: var(--border);
+    }
+
+    .log-entry {
+      color: var(--text-3);
+    }
+
+    .log-time {
+      color: var(--blue);
+      margin-right: 10px;
+      font-weight: 500;
+    }
+
+    .log-ok {
+      color: var(--green);
+    }
+
+    .log-warn {
+      color: var(--amber);
+    }
+
+    .log-err {
+      color: var(--rose);
+    }
+
+    /* ── Empty State ── */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-4);
+    }
+
+    .empty-state .icon {
+      font-size: 44px;
+      margin-bottom: 14px;
+      opacity: 0.4;
+    }
+
+    .empty-state p {
+      font-size: 13px;
+      letter-spacing: 1px;
+      color: var(--text-3);
+    }
+
+    /* ── Chart Cards ── */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .chart-card-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text-3);
+      margin-bottom: 14px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .chart-wrap canvas {
+      max-height: 220px;
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-4);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+
+    /* ── Login Overlay ── */
+    #login-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #0f172a 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #login-overlay.hidden {
+      display: none;
+    }
+
+    .login-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 44px 48px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.4);
+      text-align: center;
+    }
+
+    .login-logo {
+      width: 60px;
+      height: 60px;
+      background: var(--blue);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.45);
+      margin: 0 auto 20px;
+    }
+
+    .login-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.5px;
+      margin-bottom: 4px;
+    }
+
+    .login-sub {
+      font-size: 12px;
+      color: var(--text-3);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      font-weight: 500;
+      margin-bottom: 32px;
+    }
+
+    .login-field {
+      text-align: left;
+      margin-bottom: 18px;
+    }
+
+    .login-field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--text-3);
+      margin-bottom: 7px;
+    }
+
+    .login-field input {
+      width: 100%;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      color: var(--text);
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .login-field input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .login-btn {
+      width: 100%;
+      margin-top: 8px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 12px;
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+      transition: all 0.18s;
+      letter-spacing: 0.5px;
+    }
+
+    .login-btn:hover {
+      background: #1d4ed8;
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.45);
+    }
+
+    .login-btn:active {
+      transform: scale(0.98);
+    }
+
+    .login-error {
+      background: var(--rose-lt);
+      border: 1px solid #fecdd3;
+      color: var(--rose);
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 14px;
+      display: none;
+    }
+
+    .login-error.show {
+      display: block;
+    }
+
+    .login-footer-note {
+      margin-top: 28px;
+      font-size: 11px;
+      color: var(--text-4);
+      letter-spacing: 0.5px;
+    }
+
+    @media (max-width: 768px) {
+      .header-inner {
+        padding: 0 16px;
+      }
+
+      main {
+        padding: 16px;
+      }
+
+      .stats-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .filter-row {
+        gap: 10px;
+      }
+
+      .three-col-row {
+        grid-template-columns: 1fr !important;
+      }
+
+      .two-col-row {
+        grid-template-columns: 1fr !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Login Overlay -->
+  <div id="login-overlay">
+    <div class="login-card">
+      <div class="login-logo">🔐</div>
+      <div class="login-title">NetPrism</div>
+      <div class="login-sub">Secure Access Required</div>
+      <div class="login-field">
+        <label for="login-user">Username</label>
+        <input type="text" id="login-user" placeholder="Enter username" autocomplete="username" />
+      </div>
+      <div class="login-field">
+        <label for="login-pass">Password</label>
+        <input type="password" id="login-pass" placeholder="Enter password" autocomplete="current-password"
+          onkeydown="if(event.key==='Enter') doLogin()" />
+      </div>
+      <button class="login-btn" onclick="doLogin()">🚀 Login</button>
+      <div class="login-error" id="login-error">
+        ❌ Invalid username or password. Please try again.
+      </div>
+      <div class="login-footer-note">NetPrism v2.0 &nbsp;|&nbsp; Computer Networks Project</div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">📡</div>
+        <div class="logo-text">
+          <h1>NetPrism</h1>
+          <span>Network Traffic Monitor</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="status-pill" id="status-pill">
+          <div class="status-dot" id="status-dot"></div>
+          <span id="status-text">IDLE</span>
+        </div>
+        <div class="pkt-chip">PKT: <span id="pkt-count">0</span></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main>
+
+    <!-- Controls -->
+    <div class="controls-row">
+      <button class="btn btn-start" id="btn-start" onclick="startMonitoring()">▶ Start Monitoring</button>
+      <button class="btn btn-stop" id="btn-stop" onclick="stopMonitoring()" disabled>■ Stop Monitoring</button>
+      <div class="badge-group">
+        <span id="live-badge" style="display:none" class="badge badge-live"><span class="badge-dot"></span>LIVE
+          CAPTURE</span>
+        <span id="sim-badge" style="display:none" class="badge badge-sim">⚙ SIMULATION</span>
+      </div>
+    </div>
+
+    <!-- Statistics -->
+    <div>
+      <div class="section-label">📊 Statistics</div>
+      <div class="stats-grid">
+
+        <!-- Total Packets -->
+        <div class="stat-card">
+          <div class="stat-icon si-blue">📦</div>
+          <div class="stat-label">Total Packets</div>
+          <div class="stat-value blue" id="s-total">0</div>
+          <div class="stat-sub" id="s-size">0 KB total</div>
+        </div>
+
+        <!-- Packets/Sec -->
+        <div class="stat-card">
+          <div class="stat-icon si-green">⚡</div>
+          <div class="stat-label">Packets / Sec</div>
+          <div class="stat-value green" id="s-pps">0</div>
+          <div class="stat-sub">capture rate</div>
+        </div>
+
+        <!-- Avg Size -->
+        <div class="stat-card">
+          <div class="stat-icon si-amber">📏</div>
+          <div class="stat-label">Avg Packet Size</div>
+          <div class="stat-value amber" id="s-avg">0</div>
+          <div class="stat-sub">bytes / packet</div>
+        </div>
+
+        <!-- Max Size -->
+        <div class="stat-card">
+          <div class="stat-icon si-orange">🔝</div>
+          <div class="stat-label">Largest Packet</div>
+          <div class="stat-value orange" id="s-max">0</div>
+          <div class="stat-sub">bytes</div>
+        </div>
+
+        <!-- HTTP -->
+        <div class="stat-card">
+          <div class="stat-icon si-blue">🌐</div>
+          <div class="stat-label">HTTP Packets</div>
+          <div class="stat-value blue" id="s-http">0</div>
+          <div class="stat-sub">port 80 traffic</div>
+        </div>
+
+        <!-- HTTPS -->
+        <div class="stat-card">
+          <div class="stat-icon si-teal">🔒</div>
+          <div class="stat-label">HTTPS Packets</div>
+          <div class="stat-value teal" id="s-https">0</div>
+          <div class="stat-sub">port 443 traffic</div>
+        </div>
+
+        <!-- Top Services -->
+        <div class="stat-card" style="grid-column: span 2;">
+          <div class="stat-icon si-purple">🏆</div>
+          <div class="stat-label">Top Services</div>
+          <div id="top-services" style="margin-top:8px;">
+            <div style="color:var(--text-4);font-size:12px;">No data yet</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Protocol Breakdown + Distribution + PPS — 3 columns in one row -->
+    <div class="three-col-row" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;">
+
+      <!-- Protocol Breakdown (bars) -->
+      <div class="proto-card">
+        <div class="stat-label">📊 Protocol Breakdown</div>
+        <div class="proto-bars-wrap" style="margin-top:14px;">
+          <div class="proto-bar-row">
+            <span class="proto-bar-label">TCP</span>
+            <div class="proto-bar-track">
+              <div class="proto-bar-fill" id="bar-tcp" style="width:0%;background:var(--blue)"></div>
+            </div>
+            <span class="proto-bar-count" id="cnt-tcp">0</span>
+          </div>
+          <div class="proto-bar-row">
+            <span class="proto-bar-label">UDP</span>
+            <div class="proto-bar-track">
+              <div class="proto-bar-fill" id="bar-udp" style="width:0%;background:var(--green)"></div>
+            </div>
+            <span class="proto-bar-count" id="cnt-udp">0</span>
+          </div>
+          <div class="proto-bar-row">
+            <span class="proto-bar-label">ICMP</span>
+            <div class="proto-bar-track">
+              <div class="proto-bar-fill" id="bar-icmp" style="width:0%;background:var(--orange)"></div>
+            </div>
+            <span class="proto-bar-count" id="cnt-icmp">0</span>
+          </div>
+          <div class="proto-bar-row">
+            <span class="proto-bar-label">OTHER</span>
+            <div class="proto-bar-track">
+              <div class="proto-bar-fill" id="bar-other" style="width:0%;background:var(--amber)"></div>
+            </div>
+            <span class="proto-bar-count" id="cnt-other">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Protocol Distribution (Pie/Doughnut chart) -->
+      <div class="proto-card">
+        <div class="stat-label">🥧 Protocol Distribution</div>
+        <div style="position:relative;height:220px;margin-top:8px;">
+          <canvas id="proto-pie-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Packets / Second (Line chart) -->
+      <div class="proto-card">
+        <div class="stat-label">📉 Packets / Second (Live)</div>
+        <div style="position:relative;height:220px;margin-top:8px;">
+          <canvas id="pps-line-chart"></canvas>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Filter Panel -->
+    <div class="filter-panel">
+      <div class="section-label">🔍 Filter Packets</div>
+      <div class="filter-row">
+        <div class="filter-group">
+          <label for="f-proto">Protocol</label>
+          <select class="filter-select" id="f-proto">
+            <option value="ALL">All Protocols</option>
+            <option value="TCP">TCP</option>
+            <option value="UDP">UDP</option>
+            <option value="ICMP">ICMP</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="f-service">Service</label>
+          <select class="filter-select" id="f-service">
+            <option value="">All Services</option>
+            <option value="HTTP">HTTP</option>
+            <option value="HTTPS">HTTPS</option>
+            <option value="DNS">DNS</option>
+            <option value="SSH">SSH</option>
+            <option value="SMTP">SMTP</option>
+            <option value="FTP">FTP</option>
+            <option value="FTP-DATA">FTP-Data</option>
+            <option value="SMTPS">SMTPS</option>
+            <option value="IMAPS">IMAPS</option>
+            <option value="POP3">POP3</option>
+            <option value="IMAP">IMAP</option>
+            <option value="RDP">RDP</option>
+            <option value="MYSQL">MySQL</option>
+            <option value="REDIS">Redis</option>
+            <option value="HTTP-ALT">HTTP-Alt</option>
+            <option value="HTTPS-ALT">HTTPS-Alt</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="f-src">Source IP</label>
+          <input class="filter-input" id="f-src" type="text" placeholder="e.g. 192.168.1">
+        </div>
+        <div class="filter-group">
+          <label for="f-dst">Dest IP</label>
+          <input class="filter-input" id="f-dst" type="text" placeholder="e.g. 8.8.8.8">
+        </div>
+        <button class="btn btn-filter" onclick="applyFilter()">Apply Filter</button>
+        <button class="btn btn-ghost" onclick="resetFilter()">Reset</button>
+      </div>
+    </div>
+
+    <!-- Packets Table + System Log side by side -->
+    <div class="two-col-row" style="display:grid;grid-template-columns:2fr 1fr;gap:16px;align-items:start;">
+
+      <!-- Captured Packets -->
+      <div class="table-section">
+        <div class="table-header">
+          <span class="table-title">📋 Captured Packets</span>
+          <span class="table-count" id="table-count">0 records</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Time</th>
+                <th>Source IP</th>
+                <th>Dest IP</th>
+                <th>Protocol</th>
+                <th>Src Port</th>
+                <th>Dst Port</th>
+                <th>Service</th>
+                <th>Size (B)</th>
+              </tr>
+            </thead>
+            <tbody id="packet-tbody">
+              <tr>
+                <td colspan="9">
+                  <div class="empty-state">
+                    <div class="icon">📡</div>
+                    <p>Press Start Monitoring to begin capture</p>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- System Log -->
+      <div class="log-section" style="height:100%;">
+        <div class="log-header">
+          <span class="log-title">🖥 System Log</span>
+          <button class="btn btn-ghost" style="padding:5px 12px;font-size:11px;" onclick="clearLog()">Clear</button>
+        </div>
+        <div class="log-body" id="log-body" style="height:358px;">
+          <div class="log-entry"><span class="log-time">--:--:--</span> System initialized. Ready to capture.</div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <footer>NetPrism v2.0 &nbsp;|&nbsp; Computer Networks Project &nbsp;|&nbsp; Network Traffic Monitoring Platform
+  </footer>
+
+  <script>
+    let pollInterval = null;
+    let lastPktCount = 0;
+    let activeFilter = { protocol: 'ALL', service: '', src_ip: '', dst_ip: '' };
+
+    function now() { return new Date().toTimeString().slice(0, 8); }
+
+    function log(msg, type = '') {
+      const div = document.getElementById('log-body');
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      entry.innerHTML = `<span class="log-time">${now()}</span><span class="log-${type}">${msg}</span>`;
+      div.appendChild(entry);
+      div.scrollTop = div.scrollHeight;
+    }
+
+    function clearLog() {
+      document.getElementById('log-body').innerHTML = '';
+      log('Log cleared.', 'ok');
+    }
+
+    async function startMonitoring() {
+      try {
+        const res = await fetch('/api/start', { method: 'POST' });
+        const data = await res.json();
+        if (data.status === 'started' || data.status === 'already_running') {
+          document.getElementById('btn-start').disabled = true;
+          document.getElementById('btn-stop').disabled = false;
+          document.getElementById('status-dot').classList.add('active');
+          document.getElementById('status-pill').classList.add('active');
+          document.getElementById('status-text').textContent = 'CAPTURING';
+          log('Monitoring started. Capturing network packets...', 'ok');
+          pollInterval = setInterval(pollData, 1000);
+        }
+      } catch (e) {
+        log('Failed to connect to backend. Is app.py running?', 'err');
+      }
+    }
+
+    async function stopMonitoring() {
+      clearInterval(pollInterval);
+      try { await fetch('/api/stop', { method: 'POST' }); } catch (e) { }
+      document.getElementById('btn-start').disabled = false;
+      document.getElementById('btn-stop').disabled = true;
+      document.getElementById('status-dot').classList.remove('active');
+      document.getElementById('status-pill').classList.remove('active');
+      document.getElementById('status-text').textContent = 'STOPPED';
+      document.getElementById('live-badge').style.display = 'none';
+      document.getElementById('sim-badge').style.display = 'none';
+      log('Monitoring stopped.', 'warn');
+      pollData();
+    }
+
+    function applyFilter() {
+      activeFilter = {
+        protocol: document.getElementById('f-proto').value,
+        service: document.getElementById('f-service').value.trim(),
+        src_ip: document.getElementById('f-src').value.trim(),
+        dst_ip: document.getElementById('f-dst').value.trim(),
+      };
+      log(`Filter — Proto: ${activeFilter.protocol} | Svc: ${activeFilter.service || '*'} | Src: ${activeFilter.src_ip || '*'} | Dst: ${activeFilter.dst_ip || '*'}`, 'ok');
+      pollData();
+    }
+
+    function resetFilter() {
+      document.getElementById('f-proto').value = 'ALL';
+      document.getElementById('f-service').value = '';
+      document.getElementById('f-src').value = '';
+      document.getElementById('f-dst').value = '';
+      activeFilter = { protocol: 'ALL', service: '', src_ip: '', dst_ip: '' };
+      log('Filters cleared.', '');
+      pollData();
+    }
+
+    async function pollData() {
+      try {
+        const params = new URLSearchParams({
+          protocol: activeFilter.protocol,
+          service: activeFilter.service || '',
+          src_ip: activeFilter.src_ip,
+          dst_ip: activeFilter.dst_ip,
+        });
+        const [pktsRes, statsRes] = await Promise.all([
+          fetch(`/api/packets?${params}`),
+          fetch('/api/stats'),
+        ]);
+        const pktsData = await pktsRes.json();
+        const statsData = await statsRes.json();
+
+        renderTable(pktsData.packets);
+        renderStats(statsData);
+
+        document.getElementById('pkt-count').textContent = statsData.total_packets;
+        document.getElementById('table-count').textContent = pktsData.total + ' records';
+
+        if (statsData.total_packets > lastPktCount) {
+          const diff = statsData.total_packets - lastPktCount;
+          if (diff > 0 && lastPktCount > 0) log(`+${diff} new packet(s) captured`, 'ok');
+          lastPktCount = statsData.total_packets;
+        }
+
+        if (statsData.is_live) {
+          const isLive = pktsData.packets.some(p => p.live);
+          document.getElementById('live-badge').style.display = isLive ? 'inline-flex' : 'none';
+          document.getElementById('sim-badge').style.display = isLive ? 'none' : 'inline-flex';
+        }
+      } catch (e) { /* silent */ }
+    }
+
+    /* Service badge helper */
+    function svcBadge(svc) {
+      const s = (svc || '').toUpperCase();
+      const cls = ['HTTP', 'HTTPS', 'DNS', 'SSH'].includes(s) ? `svc-${s}` : '';
+      return `<span class="svc-badge ${cls}">${svc}</span>`;
+    }
+
+    function renderTable(packets) {
+      const tbody = document.getElementById('packet-tbody');
+      if (!packets || packets.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><div class="icon">🔍</div><p>No packets match current filter</p></div></td></tr>`;
+        return;
+      }
+      const display = packets.slice(-200).reverse();
+      tbody.innerHTML = display.map(p => `
+      <tr>
+        <td>${p.id}</td>
+        <td>${p.time}</td>
+        <td>${p.src_ip}</td>
+        <td>${p.dst_ip}</td>
+        <td><span class="proto-badge proto-${p.protocol}">${p.protocol}</span></td>
+        <td>${p.src_port || '—'}</td>
+        <td>${p.dst_port || '—'}</td>
+        <td>${svcBadge(p.service)}</td>
+        <td>${p.packet_size}</td>
+      </tr>
+    `).join('');
+    }
+
+    function renderStats(s) {
+      document.getElementById('s-total').textContent = s.total_packets;
+      document.getElementById('s-avg').textContent = s.avg_size;
+      document.getElementById('s-max').textContent = s.max_size;
+      document.getElementById('s-pps').textContent = s.pps;
+      document.getElementById('s-http').textContent = s.http_count;
+      document.getElementById('s-https').textContent = s.https_count;
+      document.getElementById('s-size').textContent = `${(s.total_size / 1024).toFixed(1)} KB total`;
+
+      const total = s.total_packets || 1;
+      const tcp = s.proto_count.TCP || 0;
+      const udp = s.proto_count.UDP || 0;
+      const icmp = s.proto_count.ICMP || 0;
+      const other = s.proto_count.OTHER || 0;
+
+      document.getElementById('bar-tcp').style.width = (tcp / total * 100) + '%';
+      document.getElementById('bar-udp').style.width = (udp / total * 100) + '%';
+      document.getElementById('bar-icmp').style.width = (icmp / total * 100) + '%';
+      document.getElementById('bar-other').style.width = (other / total * 100) + '%';
+      document.getElementById('cnt-tcp').textContent = tcp;
+      document.getElementById('cnt-udp').textContent = udp;
+      document.getElementById('cnt-icmp').textContent = icmp;
+      document.getElementById('cnt-other').textContent = other;
+
+      const svcEl = document.getElementById('top-services');
+      if (s.top_services && s.top_services.length) {
+        svcEl.innerHTML = s.top_services.map(([svc, cnt]) =>
+          `<div class="svc-row">
+           <span class="svc-name">${svc}</span>
+           <span class="svc-count">${cnt}</span>
+         </div>`
+        ).join('');
+      } else {
+        svcEl.innerHTML = '<div style="color:var(--text-4);font-size:12px;">No data yet</div>';
+      }
+
+      // Update charts
+      updatePieChart(tcp, udp, icmp, other);
+      updateLineChart(s.pps);
+    }
+
+    // ── Chart.js Setup ──────────────────────────────────────────────
+
+    let pieChart = null;
+    let lineChart = null;
+    const ppsHistory = [];
+    const ppsLabels = [];
+    const MAX_PTS = 30;
+
+    function initCharts() {
+      // Pie Chart
+      const pieCtx = document.getElementById('proto-pie-chart').getContext('2d');
+      pieChart = new Chart(pieCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['TCP', 'UDP', 'ICMP', 'OTHER'],
+          datasets: [{
+            data: [0, 0, 0, 0],
+            backgroundColor: ['#2563eb', '#059669', '#ea580c', '#d97706'],
+            borderColor: '#ffffff',
+            borderWidth: 3,
+            hoverOffset: 6,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                font: { family: 'Space Grotesk', size: 11, weight: '600' },
+                color: '#64748b',
+                padding: 10,
+                boxWidth: 12,
+                boxHeight: 12,
+              }
+            },
+            tooltip: {
+              callbacks: {
+                label: ctx => ` ${ctx.label}: ${ctx.parsed} pkts`
+              }
+            }
+          }
+        }
+      });
+
+      // Line Chart
+      const lineCtx = document.getElementById('pps-line-chart').getContext('2d');
+      lineChart = new Chart(lineCtx, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [{
+            label: 'Packets/sec',
+            data: [],
+            borderColor: '#2563eb',
+            backgroundColor: 'rgba(37,99,235,0.08)',
+            borderWidth: 2,
+            pointRadius: 3,
+            pointBackgroundColor: '#2563eb',
+            tension: 0.4,
+            fill: true,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 300 },
+          scales: {
+            x: {
+              ticks: {
+                font: { family: 'JetBrains Mono', size: 10 },
+                color: '#94a3b8',
+                maxTicksLimit: 8,
+              },
+              grid: { color: '#f1f5f9' }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: {
+                font: { family: 'JetBrains Mono', size: 10 },
+                color: '#94a3b8',
+              },
+              grid: { color: '#f1f5f9' }
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => ` ${ctx.parsed.y} pkt/s`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function updatePieChart(tcp, udp, icmp, other) {
+      if (!pieChart) return;
+      pieChart.data.datasets[0].data = [tcp, udp, icmp, other];
+      pieChart.update('none');
+    }
+
+    function updateLineChart(pps) {
+      if (!lineChart) return;
+      const t = new Date().toTimeString().slice(3, 8); // MM:SS
+      ppsLabels.push(t);
+      ppsHistory.push(parseFloat(pps) || 0);
+      if (ppsLabels.length > MAX_PTS) { ppsLabels.shift(); ppsHistory.shift(); }
+      lineChart.data.labels = [...ppsLabels];
+      lineChart.data.datasets[0].data = [...ppsHistory];
+      lineChart.update('none');
+    }
+
+    // ── Login Logic ─────────────────────────────────────────────────
+    function doLogin() {
+      const user = document.getElementById('login-user').value.trim();
+      const pass = document.getElementById('login-pass').value;
+      const err = document.getElementById('login-error');
+
+      if (user === 'admin' && pass === '1234') {
+        document.getElementById('login-overlay').classList.add('hidden');
+        err.classList.remove('show');
+        log('Login successful. Welcome, ' + user + '!', 'ok');
+      } else {
+        err.classList.add('show');
+        document.getElementById('login-pass').value = '';
+        document.getElementById('login-pass').focus();
+      }
+    }
+
+    // Init charts on load
+    window.addEventListener('DOMContentLoaded', initCharts);
+  </script>
+</body>
+
+</html>
